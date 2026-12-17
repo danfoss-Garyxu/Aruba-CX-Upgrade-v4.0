@@ -1,0 +1,10 @@
+# =====================================================================
+#  STEP 1 - CHECK            impact: READ-ONLY
+#  script: step1_check.py
+#  show commands and REST GET only. No config change, no save, no upload, no reboot.
+# =====================================================================
+settings:
+  max_workers: 10          # devices in parallel
+  test_rest_login: true    # also try a read-only REST GET; result is the "REST login" column
+  prompt_api_credentials: true  # SSH works but REST auth fails -> ask for an API account once per run and reuse it; false = never ask
+  compare_startup_config: true  # compare running vs startup and warn about unsaved config
