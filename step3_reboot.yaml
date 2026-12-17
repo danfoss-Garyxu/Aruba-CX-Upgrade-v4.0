@@ -1,0 +1,18 @@
+# =====================================================================
+#  STEP 3 - REBOOT     impact: device reboot, service outage
+#                      run only inside a maintenance window
+#  script: step3_reboot.py
+#  write memory -> save a pre-reboot config snapshot -> boot the new partition -> wait until the target version is up.
+#  devices[].wave in inventory runs from low to high.
+# =====================================================================
+settings:
+  max_workers: 10                 # devices rebooted in parallel inside one wave
+  save_config_before_reboot: true # write memory before the reboot
+  snapshot_config_before_reboot: true # read-only SSH show running-config saved under backups/<time>/ for STEP 4; a failure cancels the reboot
+  stop_on_wave_failure: true      # do not start later waves when a device in this wave fails
+  initial_wait: 180               # seconds to wait after the boot command is sent
+  poll_interval: 30
+  reboot_timeout: 2400            # max seconds for the conductor to reach the target and every VSF member to be ready
+  post_boot_settle: 60            # extra seconds after the target version is up
+  max_auth_failures: 3            # post-reboot login 401, GET 401, and other POST /login HTTP statuses (including 403). Connection failures while the switch is down are not counted. No relogin inside a retry. Then stop polling so the RADIUS/AD account is not locked
+  auth_retry_wait: 120            # seconds to wait after each auth failure (RADIUS may not be reachable early in boot)
