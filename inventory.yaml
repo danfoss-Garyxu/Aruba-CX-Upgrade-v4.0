@@ -1,0 +1,216 @@
+# =====================================================================
+#  inventory.yaml  —  shared by every step: target version / accounts /
+#  version to image and SHA256 / models / device list
+#  This file has no "actions". It only says which devices go to which version.
+#  Step actions live in step1_check.yaml through step4_verify.yaml.
+#  Unknown keys or bad indentation are hard errors (they are not ignored).
+# =====================================================================
+
+# Final target. Examples: "10.10.1071" / "10.13.1090" / "10.16.1060".
+# For the version this round will actually install (this target_version or a hop below),
+# the tool looks up that version's .swi file name and SHA256 in the images table.
+target_version: "10.16.1060"
+
+# Extra minimum source version (optional, empty = no extra limit).
+# Built-in REST floor: source < min_rest_source_version is BLOCKED.
+# A target >= 10.13 needs source >= 10.09.1060 or >= 10.10.1020.
+# Devices that miss the floor take the next models.*.hops version.
+min_source_version: ""
+
+# Minimum source version allowed for a REST upgrade (optional, default 10.05.0, only 10.04-10.07).
+# 10.05.x (for example FL.10.05.0021 / ML.10.05.0070) goes to 10.06.0110 this round.
+# 10.06.x (for example ML.10.06.0101) still follows 10.06.0110 -> 10.10 -> 10.13 -> 10.16.
+# Omitting this key also uses 10.05.0. A source below 10.05.0 is BLOCKED ("source below the REST minimum").
+# The first boot from 10.05 installs ServiceOS and BootROM. Do not interrupt power. Test one switch first.
+min_rest_source_version: "10.05"
+
+# Global local image path (optional). Prefer settings.local_path in step2_stage.yaml, or per-version local_path below.
+# A Windows 11 "Copy as path" quoted path can be pasted as-is (1-level subfolders such as 6300MF/ and 6200F/ are searched automatically).
+# When sftp.host in step2_stage.yaml is empty, the local path is used for the upload.
+local_path: ""
+
+allow_central_connected: false      # allow local changes while the switch is connected to Aruba Central (default: no)
+allow_vsf_member_missing: false     # continue when a VSF member is offline (default: no)
+cpu_warn_percent: 80                # warn when CPU is at or above this percent
+
+connection:
+  ssh_port: 22
+  https_port: 443
+  verify_ssl: false                 # keep false for the switch self-signed certificate
+  use_proxy: false                  # false: ignore HTTPS_PROXY and other system proxies (direct to the switch)
+  api_version: auto                 # auto: detect (10.05 tries v10.05 then v10.04; 10.06/10.07 use v10.04 through v10.16). Do not pin v10.07 on 10.05/10.06/10.07 switches
+  request_timeout: 30
+  max_workers: 10                   # global parallel cap (1-20); each step can use a lower value
+  log_dir: logs
+  report_dir: reports
+  backup_dir: backups
+
+credentials:
+  username: ""                      # RADIUS account (SSH and REST); empty = prompt at runtime
+  password: ""                      # empty: ARUBA_CX_PASSWORD, then an interactive prompt (do not store plaintext)
+  password_env: ARUBA_CX_PASSWORD
+
+# Images are grouped by platform. The same version is a different .swi on 6400-6300 and 6200.
+# A model picks a group with image_family. The version in the file name must match the key, or inventory load fails.
+# sha256 is the 64-hex digest of that .swi. Empty skips the hash check in STEP 2 (the file must still exist).
+# All hashes below were measured on the local images (Get-FileHash); the 6400-6300 10.13.1090 hash also matches
+# a third-party 'show images' output. The official digests sit behind the HPE Support Portal login and cannot be
+# checked offline - compare them with the portal download page once before the first production run.
+images:
+  "6400-6300":
+    "10.06.0110":
+      file: ArubaOS-CX_6400-6300_10_06_0110.swi
+      sha256: ca9db108b352a351248a9ccd7f2c814a0f6c38788012c341cfcffa5b6a83c04a
+      local_path: ""
+    "10.10.1071":
+      file: ArubaOS-CX_6400-6300_10_10_1071.swi
+      sha256: 905036776f2849292fc21a5f1edb0537af089c3a7ede83745fa94563dbb5bc32
+      local_path: ""
+    "10.13.1090":
+      file: ArubaOS-CX_6400-6300_10_13_1090.swi
+      sha256: 39255501c1640e14223679c5a94a564381cfa7602b2b36696127ed10b9312203
+      local_path: ""
+    "10.16.1060":
+      file: AOS-CX_6400-6300_10_16_1060.swi
+      sha256: b20194b0f20624ff697a7dcdcacc7ad293080e5d6aa2cb91aa52d89e44b80974
+      local_path: ""
+  "6200":
+    "10.06.0110":
+      file: ArubaOS-CX_6200_10_06_0110.swi
+      sha256: 3214f50f27cfde1d68e4a4e9517e3beb1e3825a13199596eb5644582efdf9968
+      local_path: ""
+    "10.10.1181":
+      file: ArubaOS-CX_6200_10_10_1181.swi
+      sha256: 365e53cd873b2607377c10e61bb14b6aaf2f6cb5ff7127e7f97b1672c3b9b5c6
+      local_path: ""
+    "10.13.1200":
+      file: ArubaOS-CX_6200_10_13_1200.swi
+      sha256: e60f1d1a264d1ba1007ffc9b1ac430d836c5968aa760f800e2a4dfe12e469e1a
+      local_path: ""
+    "10.16.1060":
+      file: AOS-CX_6200_10_16_1060.swi
+      sha256: 7003981146375a3978a551a55ac8de73fefe38ad72a289c6bfd9187dfc5f56fd
+      local_path: ""
+
+# Platform -> official HPE Aruba Networking 6300/6200 part numbers (including Rev-B and SmartRate SKUs), image family, hops.
+# devices[].model is 6300 or 6200 (6300F/6300M/6200F/6200M are accepted case-insensitively).
+# Part numbers only confirm the live platform. show vsf prints the part number, not the words 6300/6200.
+# hops: when the running version is < below, this round goes to that version (nearest hop only).
+#   6300: < 10.06.0110 -> 10.06.0110; < 10.10.1020 -> 10.10.1071 -> 10.13.1090 -> 10.16.1060
+#   6200: < 10.06.0110 -> 10.06.0110; < 10.10.1020 -> 10.10.1181 -> 10.13.1200 -> 10.16.1060
+# A device already on 10.16.1060 is ALREADY_ON_TARGET in STEP 1 and the hop path is empty.
+models:
+  "6300":
+    part_numbers:
+      - JL658A
+      - JL659A
+      - JL660A
+      - JL661A
+      - JL662A
+      - JL663A
+      - JL664A
+      - JL665A
+      - JL666A
+      - JL667A
+      - JL668A
+      - JL762A
+      - R8S89A
+      - R8S90A
+      - R8S91A
+      - R8S92A
+      - S0E91A
+      - S0X44A
+      - S3L75A
+      - S3L76A
+      - S3L77A
+      - S2P49A
+      - S2P50A
+      - S2P51A
+      - S4P41A
+      - S4P42A
+      - S4P43A
+      - S4P44A
+      - S4P45A
+      - S4P46A
+      - S4P47A
+      - S4P48A
+      - S0F99A
+      - S0G00A
+      - S0G01A
+      - S0G02A
+      - S0G03A
+      - S0G04A
+      - S0G05A
+      - S0G06A
+      - S0G95A
+      - S0G96A
+      - S0G97A
+      - S0G98A
+    image_family: "6400-6300"
+    hops:
+      - version: "10.06.0110"
+        below: "10.06.0110"
+      - version: "10.10.1071"
+        below: "10.10.1020"
+      - version: "10.13.1090"
+        below: "10.13.0001"
+  "6200":
+    part_numbers:
+      - JL724A
+      - JL725A
+      - JL726A
+      - JL727A
+      - JL728A
+      - JL724B
+      - JL725B
+      - JL726B
+      - JL727B
+      - JL728B
+      - R8Q67A
+      - R8Q68A
+      - R8Q69A
+      - R8Q70A
+      - R8Q71A
+      - R8Q72A
+      - R8V08A
+      - R8V09A
+      - R8V10A
+      - R8V11A
+      - R8V12A
+      - R8V13A
+      - S0M81A
+      - S0M82A
+      - S0M83A
+      - S0M84A
+      - S0M85A
+      - S0M86A
+      - S0M87A
+      - S0M88A
+      - S0M89A
+      - S0M90A
+      - S0G13A
+      - S0G14A
+      - S0G15A
+      - S0G16A
+      - S0G17A
+    image_family: "6200"
+    hops:
+      - version: "10.06.0110"
+        below: "10.06.0110"
+      - version: "10.10.1181"
+        below: "10.10.1020"
+      - version: "10.13.1200"
+        below: "10.13.0001"
+
+# Device list
+#   ip / ips (a list) / range "10.1.1.30-10.1.1.35" or "10.1.1.30-35"  (ips must be a list)
+#   model: 6300 or 6200, or empty for auto-detect. 6300F/6300M/6200F/6200M (case-insensitive) map automatically. A platform mismatch blocks the device
+#   wave:  STEP 3 reboot batch, low to high. Downstream/access = 1, aggregation/core = 2
+#   optional per device: username / password
+devices:
+  - ip: 192.0.2.10                # example: ACCESS-SW-01 (access)
+    wave: 1
+  - ip: 192.0.2.11                # example: ACCESS-SW-02 (access)
+    wave: 1
+  - ip: 192.0.2.1                 # example: CORE-SW-01 (core, reboot last)
+    wave: 2
