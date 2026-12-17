@@ -1,0 +1,38 @@
+# =====================================================================
+#  STEP 2 - STAGE   impact: CONFIG CHANGE + image written to the standby partition
+#                   no reboot, no traffic impact
+#  script: step2_stage.py
+#  Commands that may be sent (every other command is blocked in code):
+#    aaa authentication login https-server <same as ssh/default/console; sent when missing or different>
+#    https-server rest access-mode read-write
+#  If the pre-save check fails, both lines above are rolled back. After write memory succeeds, read-write stays.
+#  Then write memory, then write the image to the partition that is not running.
+# =====================================================================
+settings:
+  max_workers: 10
+  max_parallel_uploads: 5     # devices uploading at once (about 750-980MB each); 3-5 is a good range for a Windows PC
+  transfer_method: sftp_relay # sftp_relay: download via SFTP when sftp.host is set; otherwise upload local_path
+                              # local: always use the local path (ignore sftp)
+                              # remote_url: the switch pulls inventory images.*.*.url (or models.*.url) itself
+  local_path: ""              # local image location. A Windows 11 "Copy as path" quoted path can be pasted as-is.
+                              # A single image file or a folder (1-level subfolders such as 6300MF/ and 6200F/ are searched automatically):
+                              #   local_path: "C:\images\aruba"
+  remote_vrf: default         # VRF the switch uses when transfer_method is remote_url
+  image_cache_dir: images     # local cache for SFTP downloads
+  upload_timeout: 3600
+  transfer_timeout: 3600
+  rest_ready_timeout: 90      # seconds for REST login and role checks; HTTP 401 stops at 2, other errors retry every 30s; failure or timeout rolls back AAA and read-write without saving
+  vsf_sync_wait: 120          # extra seconds after a VSF upload so the image can sync to members, then firmware/status is checked again
+
+# SFTP image source:
+#   - To upload a local file via local_path above (or local_path in inventory.yaml), leave host: "" (the whole sftp block may be empty)
+#   - To relay from an SFTP server, set host / username and the rest (an empty username prompts interactively at runtime)
+sftp:
+  host: ""                    # example: 10.10.10.10; empty plus a local_path uses the local file
+  port: 22
+  username: ""
+  password: ""                # empty: SFTP_PASSWORD, then an interactive prompt
+  password_env: SFTP_PASSWORD
+  # key_file: "C:\Users\me\.ssh\id_rsa"
+  remote_dir: /aruba/images
+  strict_host_key: false
