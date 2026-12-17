@@ -1,0 +1,11 @@
+# =====================================================================
+#  STEP 4 - VERIFY            impact: READ-ONLY
+#  script: step4_verify.py
+#  REST GET and SSH show only. Check the running version and boot partition against the STEP 1 report,
+#  compare running-config before/after the upgrade, and print the next version (Next) / whether more upgrades are needed.
+# =====================================================================
+settings:
+  max_workers: 10
+  baseline_report: latest   # latest: newest step1_check report under reports/; or a path; empty skips the compare
+  compare_config: true      # read-only SSH running/startup-config compared with the STEP 3 pre-reboot snapshot (diff = warning + .diff file)
+  fail_on_warning: false    # true: warnings (fewer members, boot partition mismatch, and so on) are failures
